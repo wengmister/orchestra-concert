@@ -1,9 +1,10 @@
 """Check the built concert: same sound as Python, every note played in tune.
 
-    uv run tools/check.py [plain]
+    uv run tools/check.py [plain] [--bundled]
 
 With plain it checks the bare notes instead of the expressive performance.
 """
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
@@ -23,8 +24,8 @@ def sound():
     return (code, text) if code else run("node", "tools/check_sound.mjs", "dist/public", FOLDER)
 
 
-def rehearse(part):
-    code, text = run("node", "tools/rehearse.mjs", "dist/public", FOLDER, part, *sys.argv[1:])
+def rehearse(part, style):
+    code, text = run("node", "tools/rehearse.mjs", "dist/public", FOLDER, part, style)
     if code:
         return code, text
     code, report = run(sys.executable, "tools/listen.py", FOLDER, part)
@@ -32,9 +33,14 @@ def rehearse(part):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("style", nargs="?", choices=("expressive", "plain"), default="expressive")
+    parser.add_argument("--bundled", action="store_true", help="Rehearse without the Python reference solver")
+    args = parser.parse_args()
     FOLDER.mkdir(exist_ok=True)
     with ThreadPoolExecutor() as pool:
-        jobs = [pool.submit(sound), *(pool.submit(rehearse, part) for part in ("cello", "horn", "oboe", "piano"))]
+        jobs = [] if args.bundled else [pool.submit(sound)]
+        jobs.extend(pool.submit(rehearse, part, args.style) for part in ("cello", "horn", "oboe", "piano"))
         results = [job.result() for job in jobs]
     print(*(text for _, text in results), sep="\n")
     if any(code for code, _ in results):

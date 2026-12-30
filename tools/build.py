@@ -1,17 +1,18 @@
 """Build the concert into dist, ready for any static host.
 
     npm ci
-    uv run tools/build.py
+    uv run --no-sync tools/build.py --bundled
+    uv run --locked tools/build.py  # regenerate with Menagerie access
 
 The models and the sound engine come from the pinned orchestra-menagerie.
 """
+import argparse
 from importlib.metadata import distribution
 from pathlib import Path
 import shutil
 import subprocess
 import sys
-
-from orchestra_menagerie._data import AUDIO_LIBRARY, is_built
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT/"dist"
@@ -21,11 +22,13 @@ EXPORTS = ("stream_bytes", "stream_init", "stream_listening", "stream_presence",
 
 def prepare_menagerie():
     """The exported sound constants come from the native Python voices."""
+    from orchestra_menagerie._data import AUDIO_LIBRARY, is_built
     if not is_built(AUDIO_LIBRARY):
         subprocess.run([sys.executable, "-m", "orchestra_menagerie.build"], check=True)
 
 
 def compile_sound(output):
+    from orchestra_menagerie._data import AUDIO_LIBRARY
     source = AUDIO_LIBRARY.parent/"native"/"solver.c"
     subprocess.run([sys.executable, "-m", "ziglang", "cc", "-target", "wasm32-wasi", "-O3", "-std=c99", "-msimd128",
                     "-mexec-model=reactor", "-s", *(f"-Wl,--export={name}" for name in EXPORTS),
@@ -53,11 +56,20 @@ def copy_libraries():
 
 
 def main():
-    prepare_menagerie()
-    import export
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundled", action="store_true", help="Use the browser exports for the pinned tag")
+    args = parser.parse_args()
     public = DIST/"public"
-    export.main(public)
-    compile_sound(public/"audio.wasm")
+    if args.bundled:
+        config = tomllib.loads((ROOT/"pyproject.toml").read_text(encoding="utf8"))
+        tag = config["tool"]["uv"]["sources"]["orchestra-menagerie"]["tag"]
+        for name in ("cello.xml", "horn.xml", "oboe.xml", "piano.xml", "tables.json", "audio.wasm"):
+            copy(ROOT/"runtime"/tag/name, public/name)
+    else:
+        prepare_menagerie()
+        import export
+        export.main(public)
+        compile_sound(public/"audio.wasm")
     for name in ("index.html", "style.css"):
         copy(ROOT/name, DIST/name)
     for name in ("LICENSE", "NOTICE"):

@@ -1,7 +1,9 @@
 # Orchestra Concert
 
+**[Play Canon in D in your browser](https://wengmister.github.io/orchestra-concert/)**
+
 An oboe, a horn, a cello and a grand piano play Pachelbel's Canon in D, live in the browser. The instruments are
-[Orchestra Menagerie](https://github.com/wengmister/orchestra-menagerie) models simulated in MuJoCo. Simple players
+Orchestra Menagerie models simulated in MuJoCo. Simple players
 push on them with forces, and the sound is calculated from what the instruments do. Nothing is a recording.
 
 Visitors can join in: press piano keys, oboe keys or horn levers while the others play, or change the weight of the bow.
@@ -24,36 +26,41 @@ then do it physically: hammer speed, bow speed and weight, a rocking finger, lip
 
 The Expression button switches to the bare notes for comparison.
 
-## Run it
+## Run locally
 
-Needs [uv](https://docs.astral.sh/uv/), Node.js 20 or later and GCC.
+Use [uv](https://docs.astral.sh/uv/) and Node.js 20 or later. The [browser exports](runtime/v0.0.1)
+include the quartet's four models, the synthesis parameters and the WebAssembly sound engine.
+You can run the concert without access to the Menagerie source.
 
 ```sh
 npm ci
-uv run --locked tools/build.py
-uv run --locked tools/check.py
-uv run --locked tools/check.py plain
-uv run --locked tools/serve.py    # http://localhost:8123
+uv sync --locked --no-install-package orchestra-menagerie --no-install-package ziglang
+uv run --no-sync tools/build.py --bundled
+uv run --no-sync tools/serve.py    # http://localhost:8123
 ```
-
-`dist` works on any static host.
-
-## Orchestra Menagerie
-
-The models and sound engine come from [Orchestra Menagerie v0.0.1](https://github.com/wengmister/orchestra-menagerie/tree/v0.0.1).
-[`pyproject.toml`](pyproject.toml) selects the tag and [`uv.lock`](uv.lock) pins the commit. For an upgrade, change
-the tag and run `uv lock`, then rebuild and check both performances. [`tools/export.py`](tools/export.py) uses some
-private Python APIs. The WebAssembly build also depends on the C entry points in that release.
 
 ## Checks and hosting
 
-CI checks the scripts and both versions of the score on pushes and pull requests. During private review,
-the full build needs Git access to Menagerie. Run both rehearsal commands above to compare WebAssembly
-with Python, measure tuning and check hammer strikes.
+CI builds the site and rehearses both performances on pushes to `main` and on pull requests. To run
+the tuning and hammer checks locally, use `uv run --no-sync tools/check.py --bundled` and repeat
+with `plain` appended. To deploy after both checks pass, run **Concert CI and Pages** from
+`main` with **deploy** checked. Only `dist/` goes to GitHub Pages.
 
-Once both repositories are public, CI will also build and rehearse the site. For an approved deployment,
-select GitHub Actions as the Pages source, then run **Concert CI and Pages** from `main` with **deploy**
-checked. Only `dist/` goes to Pages. A push alone never publishes the site.
+## Regenerate the exports
+
+This step requires access to the [Orchestra Menagerie source](https://github.com/wengmister/orchestra-menagerie)
+and GCC. [`pyproject.toml`](pyproject.toml) selects v0.0.1 and [`uv.lock`](uv.lock) fixes the exact commit.
+The default build regenerates the browser files. The full checks also compare WebAssembly with Python.
+
+```sh
+uv run --locked tools/build.py
+uv run --locked tools/check.py
+uv run --locked tools/check.py plain
+```
+
+For a new Menagerie release, change the tag, run `uv lock`, then rebuild and check both performances.
+Copy the six files from `dist/public/` into `runtime/<tag>/` for the bundled build.
+[`tools/export.py`](tools/export.py) depends on the Python models and the C entry points in that release.
 
 ## License
 

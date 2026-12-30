@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DT } from './players.js';
 import { perform } from './expression.js';
-import { createStage, Instrument } from './stage.js';
+import { createSeat, createStage, Instrument } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 const TONES = { oboe: '#e9b949', horn: '#e58a3c', piano: '#f1e4cc', cello: '#e0603d' };
@@ -14,88 +14,65 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const { renderer, scene, camera } = createStage($('stage'));
 const controls = new OrbitControls(camera, renderer.domElement);
-Object.assign(controls, { enableDamping: true, minDistance: .7, maxDistance: 11, maxPolarAngle: 1.52, enablePan: false });
+Object.assign(controls, { enableDamping: true, minDistance: .7, maxDistance: 18, maxPolarAngle: 1.52, enablePan: false });
 
 // ---------------------------------------------------------------- the players
-// The models have Z up. Each is placed by where its X and Z axes point on stage.
-const PLACES = {
-  piano: { at: [0, 0, -.35], x: [1, 0, 0], z: [0, 1, 0] },
-  oboe: { at: [-1.06, 1.52, 1.35], x: [.34, -.93, .1], z: [.25, .16, 1] },
-  horn: { at: [-.52, .85, 1.45], x: [.95, .32, .06], z: [.1, .16, 1] },
-  cello: { at: [1.25, 1.27, .55], x: [-.02, -.985, -.13], z: [-.2, -.13, 1] },
+// Everyone sits on a chair or bench at a spot on the stage, facing some way. The
+// instrument is held in front of it. Its place, and where the X and Z axes of the
+// model point, are given as seen by the player: to the left, up and forward.
+const SEATS = {
+  piano: { spot: [-1.6, .06], facing: [.87, -.5], bench: true, at: [0, 0, .42], x: [-1, 0, 0], z: [0, 1, 0] },
+  horn: { spot: [-.42, 1.1], facing: [.95, .3], at: [-.02, 1.08, .39], x: [0, -.3, .95], z: [-1, .1, 0] },
+  oboe: { spot: [.5, .5], facing: [.12, 1], at: [0, 1.1, .17], x: [.05, -.72, .69], z: [0, .69, .72] },
+  cello: { spot: [1.3, .82], facing: [-.5, .87], at: [.1, 1.2, .12], x: [-.09, -.93, .36], z: [0, .36, .93] },
 };
-const ensemble = {};
+// The same seating for the ears. The piano's sound comes from under its lid.
+const PAN = { piano: -.3, horn: -.08, oboe: .16, cello: .46 };
+const ensemble = {}, spot = new THREE.Vector3();
 function place(name, instrument) {
-  const { at, x, z } = PLACES[name];
+  const { spot: [across, front], facing, bench, at, x, z } = SEATS[name];
+  const seat = new THREE.Group(), holder = new THREE.Group();
+  seat.position.set(across, 0, front);
+  seat.rotation.y = Math.atan2(...facing);
   const right = new THREE.Vector3(...x).normalize();
-  const up = new THREE.Vector3(...z), side = up.clone().cross(right).normalize();
-  const holder = new THREE.Group();
+  const side = new THREE.Vector3(...z).cross(right).normalize();
   holder.applyMatrix4(new THREE.Matrix4().makeBasis(right, side, right.clone().cross(side)));
   holder.position.set(...at);
   holder.add(instrument.root);
-  scene.add(holder);
+  seat.add(holder, createSeat(bench));
+  scene.add(seat);
+  if (name === 'piano' || name === 'cello') { // These stand on the floor.
+    seat.updateMatrixWorld(true);
+    holder.position.y -= new THREE.Box3().setFromObject(holder, true).min.y;
+  }
   ensemble[name] = instrument;
-}
-
-// Notes glide toward the piano keys and arrive when they sound.
-const RUNWAY = 7; // Seconds of music in view.
-let ribbons = null;
-function layRibbons() {
-  const piano = ensemble.piano, notes = music.parts.piano;
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .45, emissiveIntensity: .5 }), notes.length);
-  mesh.frustumCulled = false;
-  const bass = new THREE.Color('#a8472c'), middle = new THREE.Color('#caa35a'), high = new THREE.Color('#f3e3c3');
-  const spot = new THREE.Vector3();
-  const lanes = notes.map(({ note }, i) => {
-    const body = piano.body(`key${note}`);
-    piano.groups[body].getWorldPosition(spot);
-    mesh.setColorAt(i, note < 56 ? bass : note < 70 ? middle : high);
-    return { x: spot.x, sharp: [1, 3, 6, 8, 10].includes(note % 12) };
-  });
-  scene.add(mesh);
-  const box = new THREE.Box3().setFromObject(piano.groups[piano.body('key60')]);
-  ribbons = { mesh, lanes, front: box.max.z + .012, top: box.max.y - .03 };
-}
-const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .2), size = new THREE.Vector3(), spot = new THREE.Vector3();
-function moveRibbons(time) {
-  const reach = .27; // Metres per second.
-  music.parts.piano.forEach(({ start, end }, i) => {
-    const from = Math.max(0, start - time), to = Math.min(RUNWAY, end - .08 * (end - start) - time);
-    const { x, sharp } = ribbons.lanes[i];
-    if (to <= from) matrix.makeScale(0, 0, 0);
-    else {
-      const middle = (from + to) / 2 * reach;
-      size.set(sharp ? .009 : .015, .006, (to - from) * reach);
-      spot.set(x, ribbons.top - Math.sin(.2) * middle, ribbons.front + Math.cos(.2) * middle);
-      matrix.compose(spot, turn, size);
-    }
-    ribbons.mesh.setMatrixAt(i, matrix);
-  });
-  ribbons.mesh.instanceMatrix.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------- camera
 const SHOTS = {
-  wide: { from: [-.25, 1.75, 4.5], to: [.06, .8, 0] },
-  oboe: { from: [-1.28, 1.42, 2.55], to: [-.9, 1.2, 1.35] },
-  horn: { from: [-.42, 1.02, 2.75], to: [-.46, .7, 1.45] },
-  winds: { from: [-.72, 1.3, 3.5], to: [-.72, .98, 1.4] },
-  cello: { from: [.75, 1.0, 2.35], to: [1.2, .74, .5] },
-  bow: { from: [1.95, .95, 1.75], to: [1.18, .68, .55] },
-  keys: { from: [-.75, 1.6, 1.25], to: [.1, .72, -.45] },
-  inside: { from: [-1.15, 1.75, .6], to: [.1, .8, -.9] },
+  wide: { from: [-.05, 1.9, 5.15], to: [-.12, .76, .2] },
+  oboe: { from: [1.05, 1.45, 2.75], to: [.52, .8, .75] },
+  horn: { from: [.35, 1.3, 3.0], to: [-.02, .88, 1.2] },
+  winds: { from: [.75, 1.5, 3.6], to: [.28, .8, .9] },
+  cello: { from: [.5, 1.3, 3.4], to: [1.04, .6, 1.1] },
+  bow: { from: [.15, 1.0, 2.45], to: [1.02, .56, 1.2] },
+  keys: { from: [-2.35, 1.75, 1.05], to: [-1.1, .74, -.25] },
+  inside: { from: [-.35, 1.75, 1.75], to: [-.45, .95, -.75] },
 };
 const PLAN = [[0, 'cello'], [5, 'wide'], [8, 'oboe'], [15.5, 'winds'], [24, 'wide'], [32, 'keys'], [40, 'inside'], [48, 'oboe'], [55.5, 'bow'], [60, 'cello'], [64, 'horn'], [71.5, 'winds'], [80, 'wide'], [88, 'keys'], [95.5, 'wide']];
 let following = true;
-const aim = new THREE.Vector3(...SHOTS.wide.to);
-camera.position.set(...SHOTS.wide.from);
-controls.target.copy(aim);
+// Step back when the window is narrow.
+const closeness = (name) => Math.min(name === 'wide' ? 3.4 : 2.5, Math.max(1, 1.45 / camera.aspect));
+function jump(name) {
+  controls.target.set(...SHOTS[name].to);
+  camera.position.set(...SHOTS[name].from).sub(controls.target).multiplyScalar(closeness(name)).add(controls.target);
+}
 function direct(time, delta) {
   if (!following) return;
   const beat = music.beat(time), name = started ? PLAN.findLast(([from]) => beat >= from)[1] : 'wide';
-  const shot = SHOTS[name], sway = calm ? 0 : .07, narrow = Math.min(2.7, Math.max(1, 1.25 / camera.aspect));
+  const shot = SHOTS[name], sway = calm ? 0 : .07;
   spot.set(...shot.to);
-  const goal = new THREE.Vector3(...shot.from).sub(spot).multiplyScalar(narrow).add(spot);
+  const goal = new THREE.Vector3(...shot.from).sub(spot).multiplyScalar(closeness(name)).add(spot);
   goal.x += sway * Math.sin(time * .22);
   goal.y += sway * .5 * Math.sin(time * .17);
   const ease = calm ? 1 : 1 - Math.exp(-delta * 1.1);
@@ -115,8 +92,6 @@ physics.onmessage = ({ data }) => {
   if (data.progress) $('loading').textContent = { piano: 'Regulating the piano…', oboe: 'Soaking the reed…', horn: 'Oiling the valves…', cello: 'Rosining the bow…' }[data.progress];
   else if (data.scenes) {
     for (const name of ['piano', 'oboe', 'horn', 'cello']) place(name, new Instrument(data.scenes[name]));
-    scene.updateMatrixWorld(true);
-    layRibbons();
     $('loading').hidden = true;
     $('begin').hidden = false;
     $('begin').focus({ preventScroll: true });
@@ -157,7 +132,7 @@ async function openSound(assets) {
   const hall = new ConvolverNode(context, { buffer: echo() }), wet = new GainNode(context, { gain: .3 });
   ['cello', 'oboe', 'horn', 'piano'].forEach((name, i) => {
     gains[name] = new GainNode(context, { gain: 1 });
-    node.connect(gains[name], i).connect(new StereoPannerNode(context, { pan: { cello: .38, oboe: -.42, horn: -.18, piano: 0 }[name] })).connect(master);
+    node.connect(gains[name], i).connect(new StereoPannerNode(context, { pan: PAN[name] })).connect(master);
     gains[name].connect(hall);
   });
   hall.connect(wet).connect(master);
@@ -213,12 +188,13 @@ for (const name of ['oboe', 'horn', 'piano', 'cello']) {
   chip.className = 'part';
   chip.style.setProperty('--tone', TONES[name]);
   chip.setAttribute('aria-pressed', 'true');
-  chip.title = `Mute the ${name}`;
-  chip.innerHTML = `<i></i><b>${NAMES[name]}</b><span><em>${{ oboe: 'Breath', horn: 'Breath', piano: 'Hammer', cello: 'Bow' }[name]}</em> <output></output></span>`;
+  const about = { oboe: 'breath pressure', horn: 'breath pressure', piano: 'hammer speed', cello: 'string and bow force' }[name];
+  chip.title = `Mute the ${name}. It shows the ${about}.`;
+  chip.innerHTML = `<i></i><b>${NAMES[name]}</b><span><output></output></span>`;
   chip.onclick = () => {
     const on = chip.getAttribute('aria-pressed') !== 'true';
     chip.setAttribute('aria-pressed', on);
-    chip.title = `${on ? 'Mute' : 'Unmute'} the ${name}`;
+    chip.title = `${on ? 'Mute' : 'Unmute'} the ${name}. It shows the ${about}.`;
     gains[name].gain.setTargetAtTime(on ? 1 : 0, context.currentTime, .03);
   };
   readings[name] = chip.querySelector('output');
@@ -335,9 +311,12 @@ function fit() {
   camera.aspect = w / h;
   camera.setViewOffset(w, h, 0, started ? h * .08 : 0, w, h); // Leave room for the dock.
   camera.updateProjectionMatrix();
+  // Keep the haze behind the players, however far away the camera is.
+  Object.assign(scene.fog, { near: 6.5 * closeness('wide'), far: 15 * closeness('wide') });
 }
 addEventListener('resize', fit);
 fit();
+jump('wide');
 let before = performance.now();
 renderer.setAnimationLoop((now) => {
   const delta = Math.min(.1, (now - before) / 1000);
@@ -349,11 +328,12 @@ renderer.setAnimationLoop((now) => {
     read(shown, now);
   }
   const time = shown?.time ?? 0;
-  if (ribbons) moveRibbons(time);
   if (started) drawRoll(time);
   direct(time, delta);
   controls.update();
   renderer.render(scene, camera);
 });
 
-window.concert = { SHOTS, get context() { return context; }, get gains() { return gains; }, get state() { return { started, playing, heard, waiting: snapshots.length, late: openSound.late, load: openSound.load, time: shown?.time, beat: music.beat(shown?.time ?? 0), expressive: music.expressive, sound: context?.state, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }, DT };
+// Jump to a camera view, to check it.
+const view = (name) => { setFollowing(false); jump(name); };
+window.concert = { SHOTS, view, get context() { return context; }, get gains() { return gains; }, get state() { return { started, playing, heard, waiting: snapshots.length, late: openSound.late, load: openSound.load, time: shown?.time, beat: music.beat(shown?.time ?? 0), expressive: music.expressive, sound: context?.state, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }, DT };

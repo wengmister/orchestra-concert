@@ -6,7 +6,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 const FINISH = {
   metal: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: .24, envMapIntensity: 2.2 }),
   lacquer: new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#5a5557', roughness: .4, clearcoat: 1, clearcoatRoughness: .07, envMapIntensity: 1.5 }),
-  varnish: new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#a8968c', roughness: .5, clearcoat: .8, clearcoatRoughness: .2, envMapIntensity: 1.2 }),
+  varnish: new THREE.MeshPhysicalMaterial({ vertexColors: true, color: '#7a5a4a', roughness: .5, clearcoat: .45, clearcoatRoughness: .3, envMapIntensity: 1.2 }),
   satin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .52 }),
 };
 
@@ -120,6 +120,21 @@ export class Instrument {
   }
 }
 
+// An empty concert chair, or a bench for the piano.
+export function createSeat(bench) {
+  const parts = [], box = (w, h, d, x, y, z, tilt = 0) => parts.push(new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z));
+  const [width, depth] = bench ? [.76, .34] : [.42, .4];
+  box(width, .055, depth, 0, .455, 0);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) box(.026, .43, .026, x * (width / 2 - .025), .215, z * (depth / 2 - .025));
+  if (!bench) {
+    for (const x of [-1, 1]) box(.024, .42, .024, x * .185, .66, -.215, -.12);
+    box(.4, .2, .022, 0, .78, -.232, -.12);
+  }
+  const seat = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: '#1b1412', roughness: .55, envMapIntensity: .9 }));
+  seat.castShadow = seat.receiveShadow = true;
+  return seat;
+}
+
 export function createStage(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -149,9 +164,9 @@ export function createStage(canvas) {
     scene.add(light, light.target);
     return light;
   };
-  spot('#ffe6c8', 62, [-1.5, 4.8, 3.6], [.1, .5, -.1], .56, true);
-  spot('#ffd2a1', 9, [3.6, 2.2, 2.6], [1.1, .7, .3], .5);
-  spot('#ffe0b8', 7, [-2.9, 2, 3], [-.9, 1.2, 1.1], .3);
+  spot('#ffe6c8', 66, [-1.9, 5, 3.4], [-.15, .5, .1], .6, true);
+  spot('#ffd2a1', 8, [3.6, 2.4, 2.8], [1.05, .7, 1], .42);
+  spot('#ffe0b8', 7, [-1.6, 1.9, 4.2], [.2, 1, 1], .3);
   // Cool light from behind draws the outlines. It skips the floor.
   for (const x of [-2.6, 2.8]) {
     const rim = new THREE.DirectionalLight('#a9bdf0', .62);

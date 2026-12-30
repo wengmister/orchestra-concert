@@ -1,0 +1,10 @@
+{
+  "name": "orchestra-concert",
+  "private": true,
+  "type": "module",
+  "description": "A trio of simulated instruments playing in the browser",
+  "dependencies": {
+    "@mujoco/mujoco": "4.2.0",
+    "three": "^0.180.0"
+  }
+}

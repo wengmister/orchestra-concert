@@ -1,0 +1,71 @@
+"""Build the concert into dist, ready for any static host.
+
+    npm install
+    uv run tools/build.py
+
+The models and the sound engine come from the pinned orchestra-menagerie.
+"""
+from importlib.metadata import distribution
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from orchestra_menagerie._data import AUDIO_LIBRARY, is_built
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT/"dist"
+EXPORTS = ("stream_bytes", "stream_init", "stream_listening", "stream_presence", "stream_run",
+           "wind_bytes", "wind_run", "modes_run", "sections_run", "malloc", "free")
+
+
+def prepare_menagerie():
+    """The exported sound constants come from the native Python voices."""
+    if not is_built(AUDIO_LIBRARY):
+        subprocess.run([sys.executable, "-m", "orchestra_menagerie.build"], check=True)
+
+
+def compile_sound(output):
+    source = AUDIO_LIBRARY.parent/"native"/"solver.c"
+    subprocess.run([sys.executable, "-m", "ziglang", "cc", "-target", "wasm32-wasi", "-O3", "-std=c99", "-msimd128",
+                    "-mexec-model=reactor", "-s", *(f"-Wl,--export={name}" for name in EXPORTS),
+                    str(source), "-lm", "-o", str(output)], check=True)
+
+
+def copy(source, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+
+
+def copy_libraries():
+    modules, vendor = ROOT/"node_modules", DIST/"vendor"
+    for name in ("mujoco.js", "mujoco.wasm"):
+        copy(modules/"@mujoco"/"mujoco"/name, vendor/"mujoco"/name)
+    for path in distribution("mujoco").files:
+        if path.name == "LICENSE":
+            copy(path.locate(), vendor/"mujoco"/"LICENSE")
+    three = modules/"three"
+    copy(three/"LICENSE", vendor/"three"/"LICENSE")
+    for name in ("three.module.js", "three.core.js"):
+        copy(three/"build"/name, vendor/"three"/name)
+    for name in ("controls/OrbitControls.js", "environments/RoomEnvironment.js", "utils/BufferGeometryUtils.js"):
+        copy(three/"examples"/"jsm"/name, vendor/"three"/"addons"/name)
+
+
+def main():
+    prepare_menagerie()
+    import export
+    public = DIST/"public"
+    export.main(public)
+    compile_sound(public/"audio.wasm")
+    for name in ("index.html", "style.css"):
+        copy(ROOT/name, DIST/name)
+    for path in (ROOT/"src").glob("*.js"):
+        copy(path, DIST/"src"/path.name)
+    copy_libraries()
+    (DIST/".nojekyll").touch()
+    print(f"{DIST}, {sum(p.stat().st_size for p in DIST.rglob('*') if p.is_file())/1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()

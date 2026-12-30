@@ -1,0 +1,15 @@
+[project]
+name = "orchestra-concert"
+version = "0.1.0"
+description = "Simulated instruments from Orchestra Menagerie playing live in the browser"
+requires-python = ">=3.12"
+dependencies = [
+  "orchestra-menagerie[audio]",
+  "ziglang==0.15.2",  # Compiles the sound engine to WebAssembly.
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+orchestra-menagerie = { git = "https://github.com/wengmister/orchestra-menagerie", rev = "c8c5008163a8905612bd7cf258c72585eb6a4a1d" }

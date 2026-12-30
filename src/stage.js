@@ -1,4 +1,4 @@
-// Builds the three instruments out of their MuJoCo models and lights them.
+// Builds the instruments out of their MuJoCo models and lights them.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';

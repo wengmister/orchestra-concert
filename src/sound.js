@@ -1,4 +1,4 @@
-// Streaming sound of the three instruments, computed from their physical state.
+// Streaming sound of the instruments, computed from their physical state.
 // This mirrors orchestra_menagerie/audio in Python and shares its C solver.
 
 export const RATE = 48000;
@@ -100,6 +100,7 @@ export class Oboe {
     this.listening = new Sections(engine, t.listening);
     this.keys = new Float64Array(7);
     this.pressure = 0;
+    this.lip = 1;
   }
   // Air column in m. Each partly open pad shunts the tube below it.
   air(keys) {
@@ -113,7 +114,9 @@ export class Oboe {
     }
     return length;
   }
-  step({ pressure, keys }) {
+  // Beyond the Python voice, the lips can open the reed more or less than usual,
+  // and the reed can be pushed in to raise the pitch. That distance is in metres.
+  step({ pressure, keys, lip = 1, reed = 0 }) {
     const { t, engine } = this;
     const end = Float64Array.from(keys, (q, i) => Math.min(Math.max(q, 0), t.limits[i]));
     const angles = new Float64Array(7);
@@ -121,18 +124,80 @@ export class Oboe {
     for (let k = 0; k < FRAME; k++) {
       const phase = (k + 1) / FRAME;
       for (let i = 0; i < 7; i++) angles[i] = this.keys[i] + phase * (end[i] - this.keys[i]);
-      u[5 * k] = 343 / 2 / this.air(angles);
+      u[5 * k] = 343 / 2 / (this.air(angles) - reed);
       u[5 * k + 1] = (this.pressure + phase * (pressure - this.pressure)) / t.scale;
       u[5 * k + 2] = Math.min(Math.max(.006 * this.noise(), -.5), .5);
       u[5 * k + 3] = 0;
       u[5 * k + 4] = angles[6] / t.limits[6];
     }
-    engine.c.wind_run(this.handle, FRAME, this.controls, this.out, t.kind, t.cutoff, t.gain, t.offset);
+    const PART = FRAME / 4; // Move the lips in small steps.
+    for (let k = 0; k < FRAME; k += PART) {
+      const now = this.lip + (k + PART) / FRAME * (lip - this.lip);
+      engine.c.wind_run(this.handle, PART, this.controls + 8 * 5 * k, this.out + 8 * 2 * k, t.kind, t.cutoff, t.gain * now, t.offset);
+    }
     const y = engine.view(this.out, FRAME * 2), x = engine.view(this.input, FRAME);
     for (let k = 0; k < FRAME; k++) x[k] = y[2 * k];
     this.keys = end;
     this.pressure = pressure;
+    this.lip = lip;
     return engine.view(this.listening.run(this.bell.run(this.input)), FRAME);
+  }
+}
+
+// The lips of the player are a valve that swings with the resonances of the tube.
+export class Horn {
+  constructor(engine, t) {
+    Object.assign(this, { engine, t });
+    this.lips = engine.state(engine.c.lip_bytes());
+    this.bell = engine.state(engine.c.bell_bytes());
+    this.kernel = engine.put(Horn.wall(t.wall));
+    this.control = engine.zeros(FRAME * 3);
+    this.valve = engine.zeros(FRAME * 4);
+    this.out = engine.zeros(FRAME);
+    this.listening = new Sections(engine, t.listening);
+    this.silence = new Float64Array(FRAME);
+    this.previous = new Float64Array(6);
+  }
+  // Friction of the air along the tube wall.
+  static wall(a) {
+    const h = new Float64Array(2048);
+    h[0] = Math.exp(-a);
+    h[1] = .5 * a * h[0];
+    for (let n = 0; n < h.length - 2; n++) h[n + 2] = ((n + .5) * h[n + 1] + .25 * a * a * h[n] / (n + 1)) / (n + 2);
+    return h;
+  }
+  // Tube length relative to the open horn. The fourth rotor changes to the short side.
+  static stretch(q, at) {
+    const sum = 1 + q[at] * (2 ** (2 / 12) - 1) + q[at + 1] * (2 ** (1 / 12) - 1) + q[at + 2] * (2 ** (3 / 12) - 1);
+    return sum * 2 ** (-5 * q[at + 3] / 12);
+  }
+  // Breath in Pa, resonance of the free lips in Hz and four rotor angles.
+  step({ pressure, lip, rotors }) {
+    const { engine, t } = this, end = new Float64Array(6), start = this.previous;
+    end[0] = pressure;
+    end[1] = lip || start[1];
+    rotors.forEach((q, i) => { end[2 + i] = Math.min(Math.max(q / t.turn, 0), 1); });
+    if (!start[1]) start[1] = end[1];
+    this.previous = end;
+    if (!end[1]) return this.silence;
+    const u = engine.view(this.control, FRAME * 3), now = new Float64Array(6), stretch = new Float64Array(FRAME);
+    for (let k = 0; k < FRAME; k++) {
+      const phase = (k + 1) / FRAME;
+      for (let i = 0; i < 6; i++) now[i] = start[i] + phase * (end[i] - start[i]);
+      stretch[k] = Horn.stretch(now, 2);
+      u[3 * k] = now[0];
+      u[3 * k + 1] = now[1];
+      u[3 * k + 2] = t.base / stretch[k];
+    }
+    engine.c.lip_run(this.lips, FRAME, this.control, this.valve, t.cutoff, t.peak, t.width, t.limit);
+    const lips = engine.view(this.valve, FRAME * 4);
+    for (let k = 0; k < FRAME; k++) {
+      u[3 * k] = .5 * (lips[4 * k + 1] + t.impedance * lips[4 * k + 3]);
+      u[3 * k + 1] = t.steepening * t.length * t.share * stretch[k];
+      u[3 * k + 2] = RATE * t.length * stretch[k] / t.speed;
+    }
+    engine.c.bell_run(this.bell, FRAME, this.control, this.out, this.kernel, t.cutoff);
+    return engine.view(this.listening.run(this.out), FRAME);
   }
 }
 

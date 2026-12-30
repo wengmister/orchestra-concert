@@ -11,7 +11,7 @@ import numpy as np
 
 import orchestra_menagerie as om
 from orchestra_menagerie.audio import AcousticInstrument
-from orchestra_menagerie.audio import bow_radiation, bowed, keys, listening
+from orchestra_menagerie.audio import bow_radiation, bowed, brass, keys, listening
 from orchestra_menagerie.audio.engine import FS
 from orchestra_menagerie.audio.frames import Sections
 from orchestra_menagerie.audio.gestures import BOWS
@@ -53,6 +53,18 @@ def piano():
                 unisons=[keyboards.unisons(n) for n in notes],
                 board=bank(keys.Soundboard(*keys.PIANO_BOARD)),
                 listening=bank(Sections(listening.response("piano"))))
+
+
+def horn():
+    voice = AcousticInstrument("french_horn")
+    # Steepening and wall loss both grow with the length of the tube.
+    steepening = brass.BETA*FS/(brass.RHO*brass.C**3*brass.STAGES)
+    radius = .0005*brass.BORES["french_horn"][1]
+    wall = .5*voice._b*voice._open*brass.RADIUS/radius*brass.LOSS*np.sqrt(FS)
+    return dict(base=.994*voice._base, cutoff=voice._cutoff, peak=voice._peak, width=brass.LIP_WIDTH,
+                limit=voice._lip_limit, impedance=voice._z, length=voice._open, share=voice._b, speed=brass.C,
+                steepening=steepening, wall=wall, turn=voice._limit,
+                listening=bank(Sections(listening.response("french_horn"))))
 
 
 def element(parent, tag, **attributes):
@@ -115,18 +127,21 @@ def cello_scene():
 
 def fixed_scene(name):
     root = ET.fromstring(xml(name, fixed=True))
-    if name == "oboe":
+    if name in ("oboe", "french_horn"):
         root.find("option").set("gravity", "0 0 0")
+    if name == "french_horn":
+        # Nothing collides here. The levers have their own stops.
+        ET.SubElement(root.find("option"), "flag", contact="disable")
     return root
 
 
 def main(folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    scenes = dict(piano=fixed_scene("piano"), oboe=fixed_scene("oboe"), cello=cello_scene())
+    scenes = dict(piano=fixed_scene("piano"), oboe=fixed_scene("oboe"), horn=fixed_scene("french_horn"), cello=cello_scene())
     for name, root in scenes.items():
         (folder/f"{name}.xml").write_text(ET.tostring(root, encoding="unicode"), encoding="utf8", newline="\n")
-    tables = dict(cello=cello(), oboe=oboe(), piano=piano())
+    tables = dict(cello=cello(), oboe=oboe(), horn=horn(), piano=piano())
     (folder/"tables.json").write_text(json.dumps(tables, separators=(",", ":")), encoding="utf8", newline="\n")
     print(*sorted(f"{p.name} {p.stat().st_size//1000} kB" for p in folder.iterdir()), sep="\n")
 

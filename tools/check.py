@@ -1,6 +1,8 @@
 """Check the built concert: same sound as Python, every note played in tune.
 
-    uv run tools/check.py
+    uv run tools/check.py [plain]
+
+With plain it checks the bare notes instead of the expressive performance.
 """
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -22,7 +24,7 @@ def sound():
 
 
 def rehearse(part):
-    code, text = run("node", "tools/rehearse.mjs", "dist/public", FOLDER, part)
+    code, text = run("node", "tools/rehearse.mjs", "dist/public", FOLDER, part, *sys.argv[1:])
     if code:
         return code, text
     code, report = run(sys.executable, "tools/listen.py", FOLDER, part)
@@ -32,7 +34,7 @@ def rehearse(part):
 def main():
     FOLDER.mkdir(exist_ok=True)
     with ThreadPoolExecutor() as pool:
-        jobs = [pool.submit(sound), *(pool.submit(rehearse, part) for part in ("cello", "oboe", "piano"))]
+        jobs = [pool.submit(sound), *(pool.submit(rehearse, part) for part in ("cello", "horn", "oboe", "piano"))]
         results = [job.result() for job in jobs]
     print(*(text for _, text in results), sep="\n")
     if any(code for code, _ in results):

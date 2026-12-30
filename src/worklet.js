@@ -1,14 +1,14 @@
 // Runs on the audio thread. Turns control frames into sound, 2 ms at a time.
-import { Cello, Engine, FRAME, Oboe, Piano } from './sound.js';
+import { Cello, Engine, FRAME, Horn, Oboe, Piano } from './sound.js';
 
-const SILENT = { cello: { bows: [], fingers: [] }, oboe: { pressure: 0, keys: [0, 0, 0, 0, 0, 0, 0] }, piano: { keys: [], sustain: 0 } };
-const LEVEL = { cello: 18, oboe: .085, piano: 2.6 };
+const SILENT = { cello: { bows: [], fingers: [] }, oboe: { pressure: 0, lip: 1, reed: 0, keys: [0, 0, 0, 0, 0, 0, 0] }, horn: { pressure: 0, lip: 170, rotors: [0, 0, 0, 0] }, piano: { keys: [], sustain: 0 } };
+const LEVEL = { cello: 10.5, oboe: .046, horn: 2.1e-5, piano: 4.7 };
 
-class Trio extends AudioWorkletProcessor {
+class Players extends AudioWorkletProcessor {
   constructor({ processorOptions: { wasm, tables } }) {
     super();
     const engine = new Engine(new WebAssembly.Module(wasm));
-    this.voices = { cello: new Cello(engine, tables.cello), oboe: new Oboe(engine, tables.oboe), piano: new Piano(engine, tables.piano) };
+    this.voices = { cello: new Cello(engine, tables.cello), oboe: new Oboe(engine, tables.oboe), horn: new Horn(engine, tables.horn), piano: new Piano(engine, tables.piano) };
     this.names = Object.keys(this.voices);
     this.blocks = this.names.map(() => new Float32Array(FRAME));
     this.used = FRAME;
@@ -47,4 +47,4 @@ class Trio extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('trio', Trio);
+registerProcessor('players', Players);

@@ -1,10 +1,12 @@
-// Worker that simulates the three instruments a little ahead of the sound.
+// Worker that simulates the four instruments a little ahead of the sound.
 import load from '../vendor/mujoco/mujoco.js';
-import { CelloPlayer, DT, OboePlayer, PianoPlayer } from './players.js';
-import { LENGTH, PARTS, seconds } from './score.js';
+import { CelloPlayer, DT, HornPlayer, OboePlayer, PianoPlayer } from './players.js';
+import { perform } from './expression.js';
 
 const AHEAD = 30; // Frames kept ready for the audio thread, 60 ms.
 const players = {};
+const performances = { plain: perform(false), expressive: perform(true) };
+let music = performances.expressive;
 let sound = null, playing = false, index = 0, busy = 0, since = performance.now(), done = false;
 
 function describe({ model, mj }) {
@@ -28,7 +30,7 @@ function advance(count) {
     for (const [name, player] of Object.entries(players)) state[name] = player.step(playing);
     frames.push(state);
     if (index % 8 === 0) report(state);
-    if (playing && players.piano.time > seconds(LENGTH)) { playing = false; done = true; }
+    if (playing && players.piano.time > music.length) { playing = false; done = true; }
   }
   if (sound && frames.length) sound.postMessage(frames);
   busy += performance.now() - start;
@@ -37,12 +39,12 @@ function advance(count) {
 function report(state) {
   const poses = {};
   for (const [name, { data }] of Object.entries(players)) poses[name] = Float32Array.from(data.qpos);
-  const { cello, oboe, piano } = state;
+  const { cello, horn, oboe, piano } = state;
   const bow = cello.bows.length ? cello.bows.reduce((a, b) => (b[2] > a[2] ? b : a)) : null;
   const message = {
-    index: state.index, time: players.piano.time, playing, done, poses,
+    index: state.index, time: players.piano.time, expressive: music.expressive, playing, done, poses,
     bow: bow && { string: bow[0], speed: Math.abs(bow[1]), force: bow[2] },
-    breath: oboe.pressure,
+    breath: oboe.pressure, lips: horn.pressure,
     hammer: piano.keys.reduce((a, [, , speed]) => Math.max(a, speed), 0),
   };
   if (index % 400 === 0) {
@@ -57,11 +59,10 @@ function report(state) {
 onmessage = async ({ data }) => {
   if (data.start) {
     const mj = await load();
-    const kinds = { piano: PianoPlayer, oboe: OboePlayer, cello: CelloPlayer };
+    const kinds = { piano: PianoPlayer, oboe: OboePlayer, horn: HornPlayer, cello: CelloPlayer };
     const scenes = {};
     for (const [name, Player] of Object.entries(kinds)) {
-      const notes = PARTS[name].map(([beat, span, note, loud]) => [seconds(beat), seconds(beat + span), note, loud]).sort((a, b) => a[0] - b[0]);
-      players[name] = new Player(mj, data.start[name], notes);
+      players[name] = new Player(mj, data.start[name], music);
       scenes[name] = describe(players[name]);
       postMessage({ progress: name });
     }
@@ -73,6 +74,14 @@ onmessage = async ({ data }) => {
     advance(AHEAD);
   } else if ('play' in data) {
     playing = data.play;
+  } else if ('expressive' in data) {
+    // Change the way of playing at the same place in the music.
+    const next = data.expressive ? performances.expressive : performances.plain;
+    for (const player of Object.values(players)) {
+      player.time = next.seconds(music.beat(player.time));
+      player.learn(next);
+    }
+    music = next;
   } else if (data.restart) {
     for (const player of Object.values(players)) player.reset();
     playing = true;

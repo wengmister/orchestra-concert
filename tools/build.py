@@ -16,7 +16,7 @@ from orchestra_menagerie._data import AUDIO_LIBRARY, is_built
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT/"dist"
 EXPORTS = ("stream_bytes", "stream_init", "stream_listening", "stream_presence", "stream_run",
-           "wind_bytes", "wind_run", "modes_run", "sections_run", "malloc", "free")
+           "wind_bytes", "wind_run", "lip_bytes", "lip_run", "bell_bytes", "bell_run", "modes_run", "sections_run", "malloc", "free")
 
 
 def prepare_menagerie():

@@ -32,5 +32,10 @@ for i in range(N):
     frames.append(dict(keys=k, sustain=.18 if t > 1.2 else 0.))
     y.append(v.step(dt=DT, key_contacts=[KeyContact(*c) for c in k], sustain=frames[-1]["sustain"]))
 out["piano"] = frames, y
+v = AcousticInstrument(**voice("french_horn")); frames = []; y = []
+for i in range(N):
+    t = (i+1)*DT; q = np.pi/2*np.array([t > .6, min(1, 3*t), 0, t > 1.2]); p = 3000.*min(1, t/.02)*(t < 1.8); lip = 192. if t < 1 else 250.
+    frames.append(dict(pressure=p, lip=lip, rotors=q.tolist())); y.append(v.step(dt=DT, pressure=p, lip_hz=lip, rotors=q))
+out["horn"] = frames, y
 for name, (frames, y) in out.items():
     json.dump(frames, open(f"{sys.argv[1]}/{name}_frames.json", "w")); np.concatenate(y).astype("<f8").tofile(f"{sys.argv[1]}/{name}_sound.f64")

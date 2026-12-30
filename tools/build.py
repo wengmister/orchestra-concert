@@ -1,6 +1,6 @@
 """Build the concert into dist, ready for any static host.
 
-    npm install
+    npm ci
     uv run tools/build.py
 
 The models and the sound engine come from the pinned orchestra-menagerie.
@@ -41,9 +41,9 @@ def copy_libraries():
     modules, vendor = ROOT/"node_modules", DIST/"vendor"
     for name in ("mujoco.js", "mujoco.wasm"):
         copy(modules/"@mujoco"/"mujoco"/name, vendor/"mujoco"/name)
-    for path in distribution("mujoco").files:
-        if path.name == "LICENSE":
-            copy(path.locate(), vendor/"mujoco"/"LICENSE")
+    files = {path.name: path for path in distribution("mujoco").files}
+    for name in ("LICENSE", "LICENSES_THIRD_PARTY.md"):
+        copy(files[name].locate(), vendor/"mujoco"/name)
     three = modules/"three"
     copy(three/"LICENSE", vendor/"three"/"LICENSE")
     for name in ("three.module.js", "three.core.js"):
@@ -60,6 +60,8 @@ def main():
     compile_sound(public/"audio.wasm")
     for name in ("index.html", "style.css"):
         copy(ROOT/name, DIST/name)
+    for name in ("LICENSE", "NOTICE"):
+        copy(ROOT/name, DIST/f"{name}.txt")
     for path in (ROOT/"src").glob("*.js"):
         copy(path, DIST/"src"/path.name)
     copy_libraries()

@@ -29,20 +29,36 @@ The Expression button switches to the bare notes for comparison.
 Needs [uv](https://docs.astral.sh/uv/), Node.js 20 or later and GCC.
 
 ```sh
-npm install
-uv run tools/build.py     # writes dist
-uv run tools/serve.py     # http://localhost:8123
-uv run tools/check.py     # tuning, timing and agreement with the Python sound
+npm ci
+uv run --locked tools/build.py
+uv run --locked tools/check.py
+uv run --locked tools/check.py plain
+uv run --locked tools/serve.py    # http://localhost:8123
 ```
 
 `dist` works on any static host.
 
 ## Orchestra Menagerie
 
-The models, the C sound engine and its constants come from the menagerie at the commit pinned in
-[`pyproject.toml`](pyproject.toml). Nothing is copied into this repository. To move to a newer version, change `rev`, then
-run `uv sync`, the build and the check. [`tools/export.py`](tools/export.py) reads some internals of the sound classes, so
-it may need changes when they do. `src/sound.js` is a port of the Python code around the C engine.
+The models and sound engine come from [Orchestra Menagerie v0.0.1](https://github.com/wengmister/orchestra-menagerie/tree/v0.0.1).
+[`pyproject.toml`](pyproject.toml) selects the tag and [`uv.lock`](uv.lock) pins the commit. For an upgrade, change
+the tag and run `uv lock`, then rebuild and check both performances. [`tools/export.py`](tools/export.py) uses some
+private Python APIs. The WebAssembly build also depends on the C entry points in that release.
+
+## Checks and hosting
+
+CI checks the scripts and both versions of the score on pushes and pull requests. During private review,
+the full build needs Git access to Menagerie. Run both rehearsal commands above to compare WebAssembly
+with Python, measure tuning and check hammer strikes.
+
+Once both repositories are public, CI will also build and rehearse the site. For an approved deployment,
+select GitHub Actions as the Pages source, then run **Concert CI and Pages** from `main` with **deploy**
+checked. Only `dist/` goes to Pages. A push alone never publishes the site.
+
+## License
+
+The code uses the [Apache License 2.0](LICENSE). The [score attribution](#music) and [credits](NOTICE)
+cover the arrangement, synthesis measurements and libraries bundled in the site.
 
 ## Files
 

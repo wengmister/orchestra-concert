@@ -208,14 +208,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "orchestra-menagerie", extras = ["audio"], git = "https://github.com/wengmister/orchestra-menagerie?rev=c8c5008163a8905612bd7cf258c72585eb6a4a1d" },
+    { name = "orchestra-menagerie", extras = ["audio"], git = "https://github.com/wengmister/orchestra-menagerie?tag=v0.0.1" },
     { name = "ziglang", specifier = "==0.15.2" },
 ]
 
 [[package]]
 name = "orchestra-menagerie"
-version = "0.4.0"
-source = { git = "https://github.com/wengmister/orchestra-menagerie?rev=c8c5008163a8905612bd7cf258c72585eb6a4a1d#c8c5008163a8905612bd7cf258c72585eb6a4a1d" }
+version = "0.0.1"
+source = { git = "https://github.com/wengmister/orchestra-menagerie?tag=v0.0.1#a3f5b562364461ea2880125dad3b724f1ba9fadf" }
 dependencies = [
     { name = "mujoco" },
 ]

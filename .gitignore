@@ -3,3 +3,5 @@ dist/
 rehearsal/
 .venv/
 __pycache__/
+.agent-history/
+.claude/

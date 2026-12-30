@@ -1,0 +1,34 @@
+Orchestra Concert
+https://github.com/wengmister/orchestra-concert
+
+The Concert code is distributed under the Apache License 2.0. See LICENSE (LICENSE.txt on the site).
+
+Music
+Johann Pachelbel, Canon in D. The variations in src/score.js follow the
+edition by Michael Fischer v. Mollard for the Mutopia Project,
+Mutopia-2015/09/02-2047. We selected variations and reassigned parts
+and octaves for oboe, French horn, cello and piano.
+https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2047
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Models and synthesis
+Orchestra Menagerie, Apache License 2.0
+https://github.com/wengmister/orchestra-menagerie
+The build adapts the instrument models, exports response parameters
+and compiles the C solver to WebAssembly. src/sound.js adapts the
+Python sound models for the browser.
+
+The listening response uses measurements from TinySOL 4.0, by
+Carmine-Emanuele Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy,
+Joshua Fineberg and Yan Maresz. The response curves are fitted to
+measurements. No recordings are included.
+https://zenodo.org/records/3659365
+https://creativecommons.org/licenses/by/4.0/
+Other measurement sources are listed in Orchestra Menagerie's docs/audio.md.
+
+Libraries distributed with the site
+MuJoCo, Apache License 2.0, https://github.com/google-deepmind/mujoco
+See vendor/mujoco/LICENSE and vendor/mujoco/LICENSES_THIRD_PARTY.md.
+Three.js, MIT, https://github.com/mrdoob/three.js
+See vendor/three/LICENSE.

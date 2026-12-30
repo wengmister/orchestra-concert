@@ -1,0 +1,100 @@
+name: Concert CI and Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the verified site to GitHub Pages
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.9.15'
+          enable-cache: false
+      - name: Check both performances, dependencies and build scripts
+        run: |
+          npm ci --ignore-scripts
+          for file in src/*.js tools/*.mjs; do node --check "$file"; done
+          node tools/check_score.mjs
+          node --input-type=module -e "import load from '@mujoco/mujoco'; await load()"
+          python -m compileall -q tools
+          uv lock --check --offline --no-cache
+          test -s LICENSE && test -s NOTICE
+      - name: Private review
+        if: github.event.repository.private
+        run: echo 'Run the full rehearsal locally with access to the private Menagerie release. Pages is disabled.' >> "$GITHUB_STEP_SUMMARY"
+
+  rehearse:
+    # The default token cannot read the separate private Menagerie repo.
+    if: github.event.repository.private == false
+    needs: score
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.9.15'
+          enable-cache: false
+      - name: Build the site from the locked Menagerie release
+        run: |
+          npm ci --ignore-scripts
+          uv sync --locked
+          uv run --locked tools/build.py
+      - name: Check tuning, hammer timing and WebAssembly against Python
+        run: |
+          uv run --locked tools/check.py
+          uv run --locked tools/check.py plain
+      - name: Prepare the verified site for Pages
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && github.repository == 'wengmister/orchestra-concert'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    needs: rehearse
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.repository == 'wengmister/orchestra-concert'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

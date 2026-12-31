@@ -241,7 +241,13 @@ for (const file of files) {
   if (['trumpet', 'tuba'].includes(name) || t.family === 'bowed') {
     assert.ok(visual?.bodies[name], name + ' missing detailed drawing');
     const moving = t.family === 'bowed' ? [] : t.intervals.map((_, i) => 'piston' + i);
-    if (name === 'trumpet') moving.push('third_slide');
+    if (name === 'trumpet') {
+      moving.push('third_slide');
+      for (const tube of ['loop2_0', 'loop2_1']) {
+        const fixed = visual.bodies.trumpet.find(part => part.name === tube);
+        assert.ok(fixed && 2 * fixed.size[1] > t.slide, tube + ' must span full slide travel');
+      }
+    }
     for (const body of [name, ...moving]) {
       const group = groups[p.bodies.indexOf(body)];
       assert.ok(visual.bodies[body].some(part => part.mesh), body + ' has no detail');

@@ -32,6 +32,10 @@ def export(folder, name):
             g = model.geom(start + offset)
             assert g.name == geom.get("name", "")
             rgba = model.mat_rgba[g.matid[0]] if g.matid[0] >= 0 else g.rgba
+            # Keep the fixed inner tubes exposed as the third slide extends.
+            # The detailed drawing supplies only the larger moving sleeves.
+            if name == "trumpet" and g.name in ("loop2_0", "loop2_1"):
+                rgba = (.82, .82, .80, 1.)
             if g.group[0] > 2 or rgba[3] < .05:
                 continue
             part = {"rgb": [round(float(x), 4) for x in rgba[:3]]}
@@ -54,6 +58,8 @@ def export(folder, name):
             else:
                 part.update(type=int(g.type[0]), size=g.size.tolist(),
                             pos=g.pos.tolist(), quat=g.quat.tolist())
+                if g.name:
+                    part["name"] = g.name
             if folder.name == "brass":
                 part["finish"] = "satin" if geom.get("material") in ("detail_felt", "detail_pearl") else "metal"
             elif key in ("belly", "back", "ribs", "lining", "front_rolled_edge", "rear_rolled_edge"):

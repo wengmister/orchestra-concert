@@ -1,4 +1,4 @@
-Orchestra Concert
+Orchestra Concert and Instrument Studio
 https://github.com/wengmister/orchestra-concert
 
 The Concert code is distributed under the Apache License 2.0. See LICENSE (LICENSE.txt on the site).
@@ -17,7 +17,9 @@ Orchestra Menagerie, Apache License 2.0
 https://github.com/wengmister/orchestra-menagerie
 The build adapts the instrument models, exports response parameters
 and compiles the C solver to WebAssembly. src/sound.js adapts the
-Python sound models for the browser.
+Python sound models for the browser. Both demos use the v0.2.0 models.
+Studio adds spring mounts, bow guidance and solo listening settings.
+tools/studio_audio.c adds a pluck input to the shared string solver.
 
 The listening response uses measurements from TinySOL 4.0, by
 Carmine-Emanuele Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy,

@@ -1,4 +1,5 @@
 // Worker that simulates the four instruments a little ahead of the sound.
+import { describeGeometry } from './model.js';
 import load from '../vendor/mujoco/mujoco.js';
 import { CelloPlayer, DT, HornPlayer, OboePlayer, PianoPlayer } from './players.js';
 import { perform } from './expression.js';
@@ -15,10 +16,7 @@ function describe({ model, mj }) {
   return {
     bodies: { parent: copy('body_parentid'), pos: copy('body_pos'), quat: copy('body_quat'), names: names(1, model.nbody) },
     joints: { body: copy('jnt_bodyid'), type: Array.from(model.jnt_type), pos: copy('jnt_pos'), axis: copy('jnt_axis'), address: copy('jnt_qposadr') },
-    geoms: { type: Array.from(model.geom_type), size: copy('geom_size'), pos: copy('geom_pos'), quat: copy('geom_quat'), rgba: copy('geom_rgba'),
-      body: copy('geom_bodyid'), mesh: copy('geom_dataid'), group: copy('geom_group'), names: names(5, model.ngeom) },
-    meshes: { vertex: model.mesh_vert.slice(), face: model.mesh_face.slice(), vertexStart: copy('mesh_vertadr'), vertexCount: copy('mesh_vertnum'),
-      faceStart: copy('mesh_faceadr'), faceCount: copy('mesh_facenum') },
+    ...describeGeometry(model),
   };
 }
 

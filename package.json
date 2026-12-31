@@ -2,8 +2,12 @@
   "name": "orchestra-concert",
   "private": true,
   "type": "module",
-  "description": "A simulated quartet playing Pachelbel's Canon in D in the browser",
+  "description": "MuJoCo quartet and interactive instrument studio in the browser",
   "license": "Apache-2.0",
+  "scripts": {
+    "test": "node tools/check_score.mjs && npm run test:studio",
+    "test:studio": "node tools/check_site.mjs && node tools/check_studio.mjs"
+  },
   "dependencies": {
     "@mujoco/mujoco": "4.2.0",
     "three": "^0.180.0"

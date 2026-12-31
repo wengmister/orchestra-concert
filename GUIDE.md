@@ -22,29 +22,40 @@ The Expression button switches to the bare notes for comparison.
 
 ## Run locally
 
-Use [uv](https://docs.astral.sh/uv/) and Node.js 20 or later. The [browser exports](runtime/v0.0.1)
-include the quartet's four models, the synthesis parameters and the WebAssembly sound engine.
-You can run the concert without access to the Menagerie source.
+Use [uv](https://docs.astral.sh/uv/) and Node.js 20 or later. The [quartet exports](runtime/v0.2.0)
+and [Studio exports](runtime/studio) include all the models and synthesis parameters.
+Both pages use one WebAssembly sound engine. The bundled build needs no Menagerie checkout.
 
 ```sh
 npm ci
 uv sync --locked --no-install-package orchestra-menagerie --no-install-package ziglang
 uv run --no-sync tools/build.py --bundled
+npm test
 uv run --no-sync tools/serve.py    # http://localhost:8123
 ```
 
+Open [Canon in D](http://localhost:8123/) or [Instrument Studio](http://localhost:8123/studio/).
+The header switches between the two. Returning to Studio restores the last instrument
+when the browser allows session storage.
+Each instrument has a direct link, including [viola](http://localhost:8123/studio/#viola).
+Right-drag to rotate the camera on either page. In Studio, left-drag the bow to play
+or pull and release a string to pluck it. See the [Studio guide](studio/) for more gestures.
+Serve the whole `dist/` folder so both pages can load `src/`, `public/` and `vendor/`.
+
 ## Checks and hosting
 
-CI builds the site and rehearses both performances on pushes to `main` and on pull requests. To run
+CI builds the site, checks all 28 Studio instruments and rehearses both performances on pushes
+to `main` and on pull requests. To run
 the tuning and hammer checks locally, use `uv run --no-sync tools/check.py --bundled` and repeat
-with `plain` appended. To deploy after both checks pass, run **Concert CI and Pages** from
+with `plain` appended. To deploy after the checks pass, run **Concert CI and Pages** from
 `main` with **deploy** checked. Only `dist/` goes to GitHub Pages.
 
 ## Regenerate the exports
 
-This step requires access to the [Orchestra Menagerie source](https://github.com/wengmister/orchestra-menagerie)
-and GCC. [`pyproject.toml`](pyproject.toml) selects v0.0.1 and [`uv.lock`](uv.lock) fixes the exact commit.
-The default build regenerates the browser files. The full checks also compare WebAssembly with Python.
+Both demos use Orchestra Menagerie v0.2.0. The bundled build above works from this
+public repository alone. Regenerating the exports requires access to the Menagerie
+source repository, GCC and the pinned Zig compiler. [pyproject.toml](pyproject.toml)
+selects the tag and [uv.lock](uv.lock) records its exact commit.
 
 ```sh
 uv run --locked tools/build.py
@@ -52,9 +63,25 @@ uv run --locked tools/check.py
 uv run --locked tools/check.py plain
 ```
 
-For a new Menagerie release, change the tag, run `uv lock`, then rebuild and check both performances.
-Copy the six files from `dist/public/` into `runtime/<tag>/` for the bundled build.
-[`tools/export.py`](tools/export.py) depends on the Python models and the C entry points in that release.
+For a new release, update the tag and run `uv lock` before these checks. Compare the
+browser and Python voices, then copy the six files from `dist/public/` into the
+matching `runtime/<tag>/` folder. [export.py](tools/export.py) uses both the Python
+models and the native audio interface.
+
+### Studio models
+
+```sh
+uv run --locked tools/export_studio.py
+uv run --no-sync tools/build.py --bundled
+npm test
+```
+
+The exporter checks the version and compares the compiled sound engine with the
+quartet bundle before writing all 28 XML and JSON pairs. Review the files in
+[runtime/studio](runtime/studio) with the exporter changes. Studio uses the
+lightweight training strings, a guided bow and seven-key woodwinds. These
+choices keep the scenes responsive in a browser. See the [Studio guide](studio/)
+for controls and limits.
 
 ## License
 
@@ -71,11 +98,12 @@ cover the arrangement, synthesis measurements and libraries bundled in the site.
 | `src/physics.js` | Worker that runs the players and MuJoCo slightly ahead of the sound |
 | `src/sound.js`, `src/worklet.js` | The sound models, on the audio thread |
 | `src/stage.js`, `src/main.js` | Scene, camera and controls |
+| `src/model.js`, `src/geometry.js` | MuJoCo geometry and Three.js meshes for both pages |
+| `studio/` | Individual instrument viewer, player and controls |
 
 ## Simplifications
 
-- The cello's strings are rigid in the physics and vibrate only in the sound model. Flexible strings are about ten times
-  too slow for a browser.
+- The quartet uses rigid cello strings for contact. The sound engine models their vibration.
 - The wind players control breath, lips and tongue directly. Concert adds a variable lip opening to the oboe.
-- The oboe's vibrato changes loudness and tone while keeping pitch constant.
+- The oboe player varies breath and reed opening to shape the tone and loudness.
 - A little room echo is added at the end.

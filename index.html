@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Canon in D · Orchestra Menagerie</title>
 <meta name="description" content="An oboe, a horn, a cello and a grand piano simulated in MuJoCo, playing Pachelbel's Canon live in your browser.">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="./demos.css">
 <script type="importmap">{"imports": {"three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/"}}</script>
 </head>
 <body>
@@ -13,7 +15,11 @@
 
 <header>
   <h1>Canon in D</h1>
-  <p>Johann Pachelbel, played by simulated instruments</p>
+  <nav class="demo-switch" aria-label="Demos">
+    <span aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="5.5" cy="17.5" rx="3.5" ry="2.5"/><ellipse cx="17.5" cy="15.5" rx="3.5" ry="2.5"/></svg>Canon in D</span>
+    <a href="./studio/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4m4 0h10M3 16h10m4 0h4"/><circle cx="9" cy="8" r="2.2"/><circle cx="15" cy="16" r="2.2"/></svg>Instrument Studio</a>
+  </nav>
+  <p>Johann Pachelbel · Oboe, horn, cello and piano</p>
 </header>
 
 <aside id="health" role="status" hidden></aside>
@@ -21,7 +27,7 @@
 <main id="curtain">
   <p id="loading">Tuning up…</p>
   <button id="begin" hidden>Start the concert</button>
-  <p class="note">Sound on. Nothing here is a recording.</p>
+  <p class="note">Turn on sound to hear the quartet play live.</p>
 </main>
 
 <section id="dock" aria-label="Concert controls" hidden>
@@ -35,21 +41,21 @@
     <button id="follow" class="plain" aria-pressed="true">Follow the music</button>
     <button id="about" class="plain" aria-expanded="false" aria-controls="notes">How it works</button>
   </div>
-  <p id="hint">Join in: press the keys of the piano or the oboe, or the levers of the horn, even while they play.</p>
+  <p id="hint">Left-click a key or lever to play · Right-drag to rotate · Scroll to zoom</p>
 </section>
 
 <section id="notes" hidden>
   <h2>How it works</h2>
-  <p>Invisible players push on four <a href="https://mujoco.org">MuJoCo</a> models with forces. Piano keys throw hammers, springs open the oboe's pads, levers turn the horn's valves, and a cello bow rubs on the strings. The sound is calculated from what those parts do, so a wrong push is a wrong note.</p>
+  <p>Simulated players apply forces to four <a href="https://mujoco.org">MuJoCo</a> models. Piano keys throw hammers, springs open the oboe's pads, levers turn the horn's valves, and a cello bow rubs on the strings. The sound engine follows their motion.</p>
   <ul>
     <li>Hold an oboe key or a horn lever while it plays and the air column changes length.</li>
     <li>Press a piano key farther back and it plays softer, because the lever is shorter.</li>
     <li>Switch Expression off to hear the bare notes. Switched on, the players shape tempo, loudness, vibrato, slurs and pedal by simple rules.</li>
     <li>Take weight off the bow and the cello grows faint. Lean on it and it gets loud and coarse.</li>
   </ul>
-  <p>Simplified for the browser: the cello's strings are rigid here and only vibrate in the sound model. The breath, lips and tongue of both wind players are set directly. A little room echo is added at the end.</p>
+  <p>In the browser, the cello's strings are rigid here and only vibrate in the sound model. The breath, lips and tongue of both wind players are set directly. A little room echo is added at the end.</p>
   <p>The variations follow the <a href="https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2047">edition by Michael Fischer v. Mollard</a> for the Mutopia Project, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, selected and rearranged for these players.</p>
-  <p><a href="https://github.com/wengmister/orchestra-concert">Concert source</a> · <a href="LICENSE.txt">Apache 2.0</a> · <a href="NOTICE.txt">Credits and third-party licenses</a></p>
+  <p><a href="./studio/#cello">Try the cello in Studio</a> · <a href="https://github.com/wengmister/orchestra-concert">Source</a> · <a href="LICENSE.txt">Apache 2.0</a> · <a href="NOTICE.txt">Credits and third-party licenses</a></p>
   <button id="close" class="plain">Close</button>
 </section>
 <script type="module" src="src/main.js"></script>

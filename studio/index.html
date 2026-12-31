@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instrument Studio · Orchestra Menagerie</title>
+  <meta name="description" content="Play 28 simulated orchestral instruments. Bow a string, press a valve or strike a drum and hear how the sound changes.">
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="../demos.css">
+  <script type="importmap">
+    {"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}
+  </script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4q0-2 2-1l13 8q1.6 1 0 2L8 21q-2 1-2-1Z"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="focus" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"/><circle cx="12" cy="12" r="4"/></symbol>
+    <symbol id="reset-icon" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 18h3m4 0h11M3 12h11m4 0h3"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+  </svg>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 36 32" aria-hidden="true"><path d="M2 14v5m5-11v16m5-19v23m5-16v9m5-18v25m5-19v14m5-9v5"/></svg>
+      <span>Orchestra Menagerie</span>
+    </div>
+    <nav class="demo-switch" aria-label="Demos">
+    <a href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="5.5" cy="17.5" rx="3.5" ry="2.5"/><ellipse cx="17.5" cy="15.5" rx="3.5" ry="2.5"/></svg>Canon in D</a>
+    <span aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4m4 0h10M3 16h10m4 0h4"/><circle cx="9" cy="8" r="2.2"/><circle cx="15" cy="16" r="2.2"/></svg>Instrument Studio</span>
+  </nav>
+    <button id="sound" class="plain" aria-label="Mute audio" title="Mute audio"><svg><use href="#speaker"/></svg></button>
+    <button id="help" class="plain" title="How to play" aria-label="How to play">?</button>
+  </header>
+  <main>
+    <aside>
+      <div class="caption">Instruments <span id="count"></span></div>
+      <nav id="library" aria-label="Instruments"></nav>
+      <a id="source" href="https://github.com/wengmister/orchestra-concert/tree/main/studio" target="_blank" rel="noopener">View on GitHub ↗</a>
+    </aside>
+    <section id="desk">
+      <select aria-label="Choose instrument" id="picker"></select>
+      <div id="viewer">
+        <div id="title">
+          <div><div class="caption" id="family"></div><h1 id="name"></h1></div>
+          <div class="row">
+            <button id="prev" title="Previous instrument" aria-label="Previous instrument"><svg><use href="#arrow"/></svg></button>
+            <button id="next" title="Next instrument" aria-label="Next instrument"><svg><use href="#arrow"/></svg></button>
+          </div>
+        </div>
+        <div class="field">
+          <canvas id="stage" aria-label="Left-click or drag to play. Right-drag to rotate. Scroll to zoom." aria-describedby="gesture"></canvas>
+          <svg id="marks" aria-hidden="true"></svg>
+          <div id="notice" role="status">Loading MuJoCo…</div>
+        </div>
+        <div id="tools" class="row">
+          <div class="instructions">
+            <div id="gesture"></div>
+            <div class="mouse">Right-drag to rotate · Scroll to zoom</div>
+            <div class="touch">Drag empty space to rotate · Pinch to zoom</div>
+          </div>
+          <button id="labels" aria-pressed="true">Labels</button>
+          <button id="fit" aria-label="Reset camera" title="Reset camera"><svg><use href="#focus"/></svg></button>
+        </div>
+      </div>
+      <section id="physics">
+        <div class="row">
+          <h2><svg><use href="#wave"/></svg> Measurements</h2>
+          <span id="rate"></span>
+          <span id="contact"></span>
+          <button id="reset"><svg><use href="#reset-icon"/></svg>Reset</button>
+        </div>
+        <div id="readings">
+          <div class="traces">
+            <span id="joint"></span><output id="travel"></output>
+            <span id="distance">Body offset</span><output id="offset"></output>
+          </div>
+          <canvas id="plot" aria-label="MuJoCo measurements over the last 1.8 seconds. Each trace is scaled independently."></canvas>
+          <div class="traces">
+            <span id="audio-label">Audio · 24 ms</span><output id="level" title="Root mean square level in decibels relative to full scale"></output>
+          </div>
+          <canvas id="scope" aria-label="24 milliseconds of audio at 48 kHz"></canvas>
+        </div>
+      </section>
+    </section>
+    <section id="controls">
+      <div class="row"><h2><svg><use href="#tune"/></svg>Controls</h2>
+        <button id="demo" aria-pressed="false"><svg><use href="#play"/></svg><span>Play phrase</span></button>
+      </div>
+      <div id="panel"></div>
+      <p id="tip"></p>
+      <div id="info"></div>
+    </section>
+  </main>
+  <dialog id="guide">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2>How to play</h2>
+    <p>Choose an instrument and select <b>Play phrase</b> to loop a short pattern. Change one setting at a time to hear the difference. Select <b>Stop phrase</b> to play by hand.</p>
+    <p>Use the gold button or hold <kbd>Space</kbd> to play. On winds, try the numbered valves or keys. <kbd>T</kbd> controls the thumb key on woodwinds. On piano, celesta, harp or glockenspiel, play the visible notes with <kbd>A S D F G H J K</kbd>.</p>
+    <p><b>Left-click or drag</b> to play. <b>Right-drag</b> to rotate from anywhere on the model. Scroll to zoom. On touchscreens, drag empty space to rotate and pinch to zoom.</p>
+    <h3>Bowing and plucking</h3>
+    <p>Drag the bow or its <b>Move</b> label to play. Move along the strings to change where the hair touches. While holding the bow, scroll up to lift or down to press. You can also drag <b>Lift</b> vertically. Drag the tip or <b>Tilt</b> up and down to cross strings. During a phrase, release to give the bow back.</p>
+    <p>Click a string or its note label to pluck it. Drag across it for a louder pluck on release. Try holding a wind key or pulling the trombone slide during a phrase.</p>
+    <h3>Movement and sound</h3>
+    <p>Drag the body against its support springs. Hold <kbd>Shift</kbd> to pull from a moving part. <b>Reset</b> restores the scene and controls.</p>
+    <p>Gold and mint show the last 1.8 seconds of force and gap for bows, or joint motion and body offset for other instruments. Each trace has its own scale. Degrees measure rotation from the joint’s zero position. The blue trace shows 24 ms of sound. Its level is in decibels relative to digital full scale (dBFS). Harp and percussion use slow motion at concert pitch.</p>
+    <p>MuJoCo simulates the moving parts. These browser scenes use simplified strings and seven-key woodwinds from Orchestra Menagerie 0.2.0. The downloadable XML includes the supports used here.</p>
+    <a href="../NOTICE.txt" target="_blank">Credits and licenses ↗</a>
+  </dialog>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

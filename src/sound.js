@@ -24,7 +24,7 @@ export class Engine {
 }
 
 // Second-order filters in series, or resonators in parallel.
-class Sections {
+export class Sections {
   constructor(engine, { rows, direct, parallel }) {
     Object.assign(this, { engine, direct, parallel, count: rows.length });
     this.rows = engine.put(rows.flat());
@@ -36,9 +36,9 @@ class Sections {
   }
 }
 
-const gaussian = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+export const gaussian = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 
-export class Cello {
+export class Bowed {
   constructor(engine, t) {
     this.engine = engine;
     const { c } = engine;
@@ -48,7 +48,7 @@ export class Cello {
       engine.put(t.modes.flat()), t.corner, t.cutoff, engine.put(t.fir));
     c.stream_listening(this.handle, 2 * RATE, 0, t.body.length, t.body[0].length,
       engine.put(t.body.flat()), t.noise, t.hill, t.impedance);
-    c.stream_presence(this.handle, 2 * RATE, t.scale, t.presence);
+    if (t.presence) c.stream_presence(this.handle, 2 * RATE, t.scale, t.presence);
     this.controls = engine.zeros(FRAME * 20);
     this.out = engine.zeros(FRAME * 5);
     this.previous = new Float64Array(20);
@@ -57,7 +57,13 @@ export class Cello {
   }
   // bows: [string, velocity, force, distance from the bridge]
   // fingers: [string, distance from the nut, force]
-  step({ bows, fingers }) {
+  step({ bows, fingers, plucks = [] }) {
+    for (const [i, fraction, pull] of plucks) {
+      const stop = fingers.find(f => f[0] === i);
+      const length = this.length[i] - (stop?.[1] || 0);
+      const distance = Math.min(.88 * length, Math.max(.12 * length, (1 - fraction) * this.length[i]));
+      this.engine.c.stream_pluck(this.handle, i, distance, length, pull);
+    }
     const end = new Float64Array(20), present = new Uint8Array(8);
     for (const [i, velocity, force, position] of bows) {
       end.set([velocity, force, position], 5 * i);
@@ -89,6 +95,18 @@ export class Cello {
   }
 }
 
+// Air column in m. Each partly open pad shunts the tube below it.
+export function airColumn(t, keys) {
+  let length = t.full;
+  for (const i of t.order) {
+    const opening = t.opening[i] * Math.tan(t.limits[i] - keys[i]);
+    const shunt = t.shunt[i] * opening / Math.hypot(1, opening);
+    const below = length - t.holes[i];
+    length = t.holes[i] + below / (1 + below * shunt);
+  }
+  return length;
+}
+
 export class Oboe {
   constructor(engine, t, noise = gaussian) {
     Object.assign(this, { engine, t, noise });
@@ -102,18 +120,6 @@ export class Oboe {
     this.pressure = 0;
     this.lip = 1;
   }
-  // Air column in m. Each partly open pad shunts the tube below it.
-  air(keys) {
-    const { t } = this;
-    let length = t.full;
-    for (const i of t.order) {
-      const opening = t.opening[i] * Math.tan(t.limits[i] - keys[i]);
-      const shunt = t.shunt[i] * opening / Math.hypot(1, opening);
-      const below = length - t.holes[i];
-      length = t.holes[i] + below / (1 + below * shunt);
-    }
-    return length;
-  }
   // Beyond the Python voice, the lips can open the reed more or less than usual,
   // and the reed can be pushed in to raise the pitch. That distance is in metres.
   step({ pressure, keys, lip = 1, reed = 0 }) {
@@ -124,7 +130,7 @@ export class Oboe {
     for (let k = 0; k < FRAME; k++) {
       const phase = (k + 1) / FRAME;
       for (let i = 0; i < 7; i++) angles[i] = this.keys[i] + phase * (end[i] - this.keys[i]);
-      u[5 * k] = 343 / 2 / (this.air(angles) - reed);
+      u[5 * k] = 343 / 2 / (airColumn(t, angles) - reed);
       u[5 * k + 1] = (this.pressure + phase * (pressure - this.pressure)) / t.scale;
       u[5 * k + 2] = Math.min(Math.max(.006 * this.noise(), -.5), .5);
       u[5 * k + 3] = 0;
@@ -201,6 +207,25 @@ export class Horn {
   }
 }
 
+// Partials of a stiff wire struck at the given hammer speed.
+export function pianoModes(t, key, midi, speed, impulse, cutoff) {
+  const rows = [];
+  const f = 440 * 2 ** ((midi - 69) / 12);
+  const b = Math.PI ** 3 * 2e11 * .00045 ** 4 / (4 * 690 * t.length[key] ** 2);
+  const hardness = 750 + 460 * speed;
+  for (const detune of { 1: [0], 2: [-1, 1], 3: [-1.4, 0, 1.1] }[t.unisons[key]]) {
+    for (let n = 1; n < 64; n++) {
+      const hz = f * n * Math.sqrt((1 + b * n * n) / (1 + b)) * 2 ** (detune / 1200);
+      if (hz > cutoff) break;
+      const loss = .68 + .001 * hz + .015 * n * n;
+      const gain = impulse * Math.sin(n * Math.PI * t.strike[key]) / (n ** 1.12 * (1 + (hz / hardness) ** 2));
+      const angle = 2 * Math.PI * hz / RATE, decay = Math.exp(-loss / RATE);
+      rows.push(decay * Math.cos(angle), decay * Math.sin(angle), 0, gain);
+    }
+  }
+  return rows;
+}
+
 export class Piano {
   constructor(engine, t) {
     Object.assign(this, { engine, t });
@@ -214,23 +239,9 @@ export class Piano {
     this.pedal = 0;
     this.pool = [];
   }
-  // Partials of a stiff wire struck at the given hammer speed.
   strike(key, speed) {
-    const { t } = this, rows = [];
-    const f = 440 * 2 ** ((t.first + key - 69) / 12), impulse = t.hammer * speed;
-    const b = Math.PI ** 3 * 2e11 * .00045 ** 4 / (4 * 690 * t.length[key] ** 2);
-    const hardness = 750 + 460 * speed;
-    for (const detune of { 1: [0], 2: [-1, 1], 3: [-1.4, 0, 1.1] }[t.unisons[key]]) {
-      for (let n = 1; n < 64; n++) {
-        const hz = f * n * Math.sqrt((1 + b * n * n) / (1 + b)) * 2 ** (detune / 1200);
-        if (hz > 18000) break;
-        const loss = .68 + .001 * hz + .015 * n * n;
-        const gain = impulse * Math.sin(n * Math.PI * t.strike[key]) / (n ** 1.12 * (1 + (hz / hardness) ** 2));
-        const angle = 2 * Math.PI * hz / RATE, decay = Math.exp(-loss / RATE);
-        rows.push(decay * Math.cos(angle), decay * Math.sin(angle), 0, gain);
-      }
-    }
-    return rows;
+    const { t } = this;
+    return pianoModes(t, key, t.first + key, speed, t.hammer * speed, 18000);
   }
   ring(bank, from, to, damping, y) {
     if (to <= from) return;

@@ -88,13 +88,16 @@ def cello_scene():
     stick.remove(stick.find("site[@name='origin']"))
     hair = stick.find("geom[@name='hair']")
     _, middle, height = map(float, hair.get("pos").split())
-    top = float(hair.get("size").split()[2])
+    # The collision margin rounds the hair edges in Menagerie 0.2.0.
+    # Place the carriage at the outer surface, including that margin.
+    margin = float(hair.get("margin", 0))
+    top = float(hair.get("size").split()[2]) + margin
     root.find("asset").extend(bow.find("asset"))
     # The visible hair is thinner than a string. Give it depth, so that a fast
     # landing cannot push it through, and a little give, so that it rests steadily.
     width, half, _ = map(float, hair.get("size").split())
     ribbon = ET.SubElement(stick, "geom", dict(hair.attrib, name="ribbon", rgba="0 0 0 0", group="3",
-                           size=f"{width} {half} .005", pos=f"0 {middle} {height-top+.005}", solref=".02 1", solimp=".5 .9 .002"))
+                           size=f"{width} {half} .005", pos=f"0 {middle} {height-top+.005+margin}", solref=".02 1", solimp=".5 .9 .002"))
     assert ribbon.get("type") == "box"
     # The cello's strings are highest at the crown, one radius above its center.
     arm = element(world, "body", name="arm", pos=f"{station} 0 {-crown}")

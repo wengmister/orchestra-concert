@@ -13,4 +13,4 @@ dependencies = [
 package = false
 
 [tool.uv.sources]
-orchestra-menagerie = { git = "https://github.com/wengmister/orchestra-menagerie", tag = "v0.0.1" }
+orchestra-menagerie = { git = "https://github.com/wengmister/orchestra-menagerie", tag = "v0.2.0" }

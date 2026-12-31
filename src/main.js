@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { cameraControls } from './camera.js';
 import { DT } from './players.js';
 import { perform } from './expression.js';
 import { createSeat, createStage, Instrument } from './stage.js';
@@ -13,7 +13,7 @@ let music = performances.expressive; // What is being heard.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const { renderer, scene, camera } = createStage($('stage'));
-const controls = new OrbitControls(camera, renderer.domElement);
+const controls = cameraControls(camera, renderer.domElement);
 Object.assign(controls, { enableDamping: true, minDistance: .7, maxDistance: 18, maxPolarAngle: 1.52, enablePan: false });
 
 // ---------------------------------------------------------------- the players
@@ -48,6 +48,16 @@ function place(name, instrument) {
   ensemble[name] = instrument;
 }
 
+// Return to the last instrument in this tab, including after back navigation.
+function studioLink() {
+  try {
+    const name = sessionStorage.getItem('concert.instrument');
+    if (/^[a-z_]+$/.test(name || '')) document.querySelector('.demo-switch a').hash = name;
+  } catch { /* Private browsing can disable storage. */ }
+}
+addEventListener('pageshow', studioLink);
+studioLink();
+
 // ---------------------------------------------------------------- camera
 const SHOTS = {
   wide: { from: [-.05, 1.9, 5.15], to: [-.12, .76, .2] },
@@ -80,6 +90,7 @@ function direct(time, delta) {
   controls.target.lerp(spot, ease);
 }
 const setFollowing = (on) => { following = on; $('follow').setAttribute('aria-pressed', on); };
+controls.addEventListener('start', () => setFollowing(false));
 $('follow').onclick = () => setFollowing(!following);
 renderer.domElement.addEventListener('wheel', () => setFollowing(false), { passive: true });
 
@@ -157,9 +168,18 @@ function setPlaying(on) {
 }
 $('begin').onclick = async () => {
   $('begin').disabled = true;
-  await openSound(await assets);
+  try {
+    await openSound(await assets);
+  } catch (error) {
+    console.error(error);
+    $('loading').hidden = false;
+    $('loading').textContent = 'Audio could not start. Reload the page and allow sound in your browser.';
+    $('begin').hidden = true;
+    return;
+  }
   started = true;
   $('curtain').classList.add('gone');
+  $('curtain').inert = true;
   $('dock').hidden = false;
   fit();
   setPlaying(true);
@@ -252,10 +272,10 @@ function press(id, target) {
   ensemble[target.name].glow(target.body, new THREE.Color(TONES.oboe), .55);
 }
 renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0) return;
   const target = started && keyUnder(event);
   controls.enabled = !target;
   if (target) press(event.pointerId, target);
-  else setFollowing(false);
 }, true);
 addEventListener('pointermove', (event) => {
   if (fingers.has(event.pointerId)) {
@@ -309,6 +329,7 @@ function fit() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  if (!started && following) jump('wide');
   camera.setViewOffset(w, h, 0, started ? h * .08 : 0, w, h); // Leave room for the dock.
   camera.updateProjectionMatrix();
   // Keep the haze behind the players, however far away the camera is.

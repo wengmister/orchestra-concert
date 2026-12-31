@@ -183,7 +183,8 @@ export class OboePlayer extends Player {
       breath = fragile ? .46 : note.upper ? .5 : .5 + .16 * smooth((.85 - lip) / .35);
       const wave = waver(note, time, 5.3);
       breath *= 1 + .03 * wave;
-      lip *= 1 + .14 * wave;
+      // Keep the reed open through the quiet end of a vibrato cycle.
+      lip *= 1 + .12 * wave;
       // A clean start: breath builds up behind the tongue, which then lets go of
       // a fairly open reed at once. A slow start lets chance pick the octave.
       tongue = age < 0 || (!note.last && next.stopped && left < .04);
@@ -268,7 +269,7 @@ export const WOLF = { note: 43, weight: 1.6, speed: .8 };
 const JUMP = .06; // Seconds to lift off early for a string that is not next to this one.
 const REST = .3; // N, enough to damp a string.
 const VIBRATO = .0035; // Metres the finger rocks along the string.
-const SLIDE = .045; // Seconds before and after the beat that a slide takes.
+const SLIDE = .035; // Seconds on either side of the beat for a change of stop.
 
 export class CelloPlayer extends Player {
   static part = 'cello';

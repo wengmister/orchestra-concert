@@ -1,10 +1,10 @@
 // Compare the browser sound with Python. Run by tools/check.py.
 import fs from 'fs';
-import { Cello, Engine, FRAME, Horn, Oboe, Piano } from '../src/sound.js';
+import { Bowed, Engine, FRAME, Horn, Oboe, Piano } from '../src/sound.js';
 const [site, folder] = process.argv.slice(2);
 const engine = new Engine(new WebAssembly.Module(fs.readFileSync(`${site}/audio.wasm`)));
 const tables = JSON.parse(fs.readFileSync(`${site}/tables.json`));
-for (const [name, voice] of [['cello', new Cello(engine, tables.cello)], ['oboe', new Oboe(engine, tables.oboe, () => 0)], ['horn', new Horn(engine, tables.horn)], ['piano', new Piano(engine, tables.piano)]]) {
+for (const [name, voice] of [['cello', new Bowed(engine, tables.cello)], ['oboe', new Oboe(engine, tables.oboe, () => 0)], ['horn', new Horn(engine, tables.horn)], ['piano', new Piano(engine, tables.piano)]]) {
   const frames = JSON.parse(fs.readFileSync(`${folder}/${name}_frames.json`));
   const expected = new Float64Array(new Uint8Array(fs.readFileSync(`${folder}/${name}_sound.f64`)).buffer);
   let worst = 0, peak = 0; const t = performance.now(); const y = frames.map((f) => Float64Array.from(voice.step(f)));

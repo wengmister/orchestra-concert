@@ -36,7 +36,7 @@ jobs:
       - name: Check both performances, dependencies and build scripts
         run: |
           npm ci --ignore-scripts
-          for file in src/*.js tools/*.mjs; do node --check "$file"; done
+          for file in src/*.js studio/*.js tools/*.mjs; do node --check "$file"; done
           node tools/check_score.mjs
           node --input-type=module -e "import load from '@mujoco/mujoco'; await load()"
           python -m compileall -q tools
@@ -68,6 +68,8 @@ jobs:
           npm ci --ignore-scripts
           uv sync --locked --no-install-package orchestra-menagerie --no-install-package ziglang
           uv run --no-sync tools/build.py --bundled
+      - name: Check all 28 Studio instruments and live interactions
+        run: npm run test:studio
       - name: Check tuning and hammer strikes in both performances
         run: |
           uv run --no-sync tools/check.py --bundled

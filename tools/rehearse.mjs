@@ -3,7 +3,7 @@
 import fs from 'fs';
 import load from '@mujoco/mujoco';
 import { CelloPlayer, DT, HornPlayer, OboePlayer, PianoPlayer } from '../src/players.js';
-import { Cello, Engine, FRAME, Horn, Oboe, Piano } from '../src/sound.js';
+import { Bowed, Engine, FRAME, Horn, Oboe, Piano } from '../src/sound.js';
 import { perform } from '../src/expression.js';
 
 const [site, folder, only, style] = process.argv.slice(2);
@@ -11,7 +11,7 @@ const music = perform(style !== 'plain');
 const mj = await load();
 const engine = new Engine(new WebAssembly.Module(fs.readFileSync(`${site}/audio.wasm`)));
 const tables = JSON.parse(fs.readFileSync(`${site}/tables.json`));
-const parts = { cello: [CelloPlayer, Cello], oboe: [OboePlayer, Oboe], horn: [HornPlayer, Horn], piano: [PianoPlayer, Piano] };
+const parts = { cello: [CelloPlayer, Bowed], oboe: [OboePlayer, Oboe], horn: [HornPlayer, Horn], piano: [PianoPlayer, Piano] };
 for (const [name, [Player, Voice]] of Object.entries(parts)) {
   if (only && only !== name) continue;
   let t = performance.now();

@@ -6,6 +6,7 @@ import { cameraControls } from '../dist/src/camera.js';
 import { bowMotion } from '../dist/studio/strings.js';
 import load from '../dist/vendor/mujoco/mujoco.js';
 import { describeGeometry } from '../dist/src/model.js';
+import { loadVisual } from '../dist/src/visuals.js';
 import { attachMeshes } from '../dist/src/geometry.js';
 import { Player } from '../dist/studio/player.js';
 import { voice } from '../dist/studio/sound.js';
@@ -235,7 +236,35 @@ for (const file of files) {
   const p = new Player(mj, read(name + '.xml').toString(), t);
   const sound = voice(module, t);
   const groups = p.bodies.map(() => new Group());
-  const meshes = attachMeshes(describeGeometry(p.m), groups);
+  const visual = await loadVisual(name, url => new Response(fs.readFileSync(url)));
+  const meshes = attachMeshes({ ...describeGeometry(p.m), bodies: p.bodies, visual }, groups);
+  if (['trumpet', 'tuba'].includes(name) || t.family === 'bowed') {
+    assert.ok(visual?.bodies[name], name + ' missing detailed drawing');
+    const moving = t.family === 'bowed' ? [] : t.intervals.map((_, i) => 'piston' + i);
+    if (name === 'trumpet') {
+      moving.push('third_slide');
+      for (const tube of ['loop2_0', 'loop2_1']) {
+        const fixed = visual.bodies.trumpet.find(part => part.name === tube);
+        assert.ok(fixed && 2 * fixed.size[1] > t.slide, tube + ' must span full slide travel');
+      }
+    }
+    for (const body of [name, ...moving]) {
+      const group = groups[p.bodies.indexOf(body)];
+      assert.ok(visual.bodies[body].some(part => part.mesh), body + ' has no detail');
+      const count = group.children.reduce((total, mesh) => {
+        assert.equal(mesh.userData.body, p.bodies.indexOf(body));
+        const { position, normal } = mesh.geometry.attributes;
+        assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite));
+        return total + position.count;
+      }, 0);
+      assert.ok(count > (body === name ? 100000 : 1000), body + ' missing surfaces');
+    }
+    if (t.family === 'bowed') {
+      assert.ok(visual.meshes.detail_bridge && visual.meshes.detail_afterlength);
+    } else {
+      assert.ok(visual.meshes.body_detail_lacquer.normal.length > 0);
+    }
+  }
   assert.ok(meshes.length > 0, name + ' has no visible meshes');
   if (t.family === 'bowed') {
     assert.ok(groups[p.bodies.indexOf(name + '_bow')]?.children.length, name + ' has no grabbable bow');

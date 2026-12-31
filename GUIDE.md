@@ -42,6 +42,20 @@ Right-drag to rotate the camera on either page. In Studio, left-drag the bow to 
 or pull and release a string to pluck it. See the [Studio guide](studio/) for more gestures.
 Serve the whole `dist/` folder so both pages can load `src/`, `public/` and `vendor/`.
 
+## Instrument surfaces
+
+[Six detailed drawings](runtime/visuals/) add curved brass tubing, moving valve caps,
+carved bridges and open sound holes. Studio fetches one compressed drawing when
+you select a trumpet, tuba, violin, viola, cello or double bass. The quartet uses
+the same cello. Each surface follows its named MuJoCo body. The original models
+still determine contact forces and sound, so small clearances can differ from
+what you see. XML downloads contain the standalone simulation.
+
+To refresh these optional assets from verified Menagerie drawings, run
+`uv run --no-sync tools/export_visuals.py PATH_TO_GEOMETRY` with the folder
+containing the brass and strings models and their manifests. Rebuild the
+bundled site and rerun `npm test` before publishing.
+
 ## Checks and hosting
 
 CI builds the site, checks all 28 Studio instruments and rehearses both performances on pushes

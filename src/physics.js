@@ -62,6 +62,8 @@ onmessage = async ({ data }) => {
     for (const [name, Player] of Object.entries(kinds)) {
       players[name] = new Player(mj, data.start[name], music);
       scenes[name] = describe(players[name]);
+      // The quartet's rigid strings share the cello body with the shell.
+      if (name === 'cello') scenes[name].keepGeoms = players.cello.strings.map(s => s.geom);
       postMessage({ progress: name });
     }
     postMessage({ scenes });

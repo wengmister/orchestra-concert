@@ -18,6 +18,7 @@ https://github.com/wengmister/orchestra-menagerie
 The build adapts the instrument models, exports response parameters
 and compiles the C solver to WebAssembly. src/sound.js adapts the
 Python sound models for the browser. Both demos use the v0.2.0 models.
+The detailed brass and bowed string surfaces are adapted from the Orchestra Menagerie visual studies.
 Studio adds spring mounts, bow guidance and solo listening settings.
 tools/studio_audio.c adds a pluck input to the shared string solver.
 

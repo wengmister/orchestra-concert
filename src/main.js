@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadVisual } from './visuals.js';
 import { cameraControls } from './camera.js';
 import { DT } from './players.js';
 import { perform } from './expression.js';
@@ -102,6 +103,7 @@ physics.onerror = (event) => { $('loading').textContent = `The simulation could 
 physics.onmessage = ({ data }) => {
   if (data.progress) $('loading').textContent = { piano: 'Regulating the piano…', oboe: 'Soaking the reed…', horn: 'Oiling the valves…', cello: 'Rosining the bow…' }[data.progress];
   else if (data.scenes) {
+    data.scenes.cello.visual = celloVisual;
     for (const name of ['piano', 'oboe', 'horn', 'cello']) place(name, new Instrument(data.scenes[name]));
     $('loading').hidden = true;
     $('begin').hidden = false;
@@ -156,8 +158,12 @@ async function openSound(assets) {
 
 const fetchText = (path) => fetch(path).then((r) => { if (!r.ok) throw new Error(`${path} is missing`); return r.text(); });
 const assets = Promise.all([fetch('public/audio.wasm').then((r) => r.arrayBuffer()), fetchText('public/tables.json')]).then(([wasm, tables]) => ({ wasm, tables: JSON.parse(tables) }));
-Promise.all(['piano', 'oboe', 'horn', 'cello'].map((name) => fetchText(`public/${name}.xml`)))
-  .then(([piano, oboe, horn, cello]) => physics.postMessage({ start: { piano, oboe, horn, cello } }))
+let celloVisual;
+Promise.all([loadVisual('cello'), ...['piano', 'oboe', 'horn', 'cello'].map(name => fetchText(`public/${name}.xml`))])
+  .then(([visual, piano, oboe, horn, cello]) => {
+    celloVisual = visual;
+    physics.postMessage({ start: { piano, oboe, horn, cello } });
+  })
   .catch((error) => { $('loading').textContent = `Could not load the instruments: ${error.message}`; });
 
 // ---------------------------------------------------------------- controls

@@ -92,6 +92,8 @@ def main():
     for path in (ROOT/"src").glob("*.js"):
         copy(path, DIST/"src"/path.name)
     copy_studio()
+    for path in (ROOT/"runtime"/"visuals").glob("*.json.gz"):
+        copy(path, DIST/"visuals"/path.name)
     copy_libraries()
     (DIST/".nojekyll").touch()
     print(f"{DIST}, {sum(p.stat().st_size for p in DIST.rglob('*') if p.is_file())/1e6:.1f} MB")

@@ -151,6 +151,8 @@ export class Stage {
     // A deep piano case or an off-centre bell needs different margins on each side.
     const ry = Math.tan(camera.fov * Math.PI / 360) * (this.bow ? .98 : .86);
     const rx = ry * camera.aspect;
+    // Reserve the title area above the scroll of the two larger strings.
+    const headroom = this.t.name === 'double_bass' ? .60 : this.t.name === 'cello' ? .76 : 1;
     let left = -Infinity, right = -Infinity, top = -Infinity, bottom = -Infinity;
     let zmin = Infinity, zmax = -Infinity;
     groups.forEach((group, i) => {
@@ -171,7 +173,7 @@ export class Stage {
           const {x, y, z} = point.fromBufferAttribute(attr, k).applyMatrix4(pose).applyQuaternion(inv);
           left = Math.max(left, z - x/rx);
           right = Math.max(right, z + x/rx);
-          top = Math.max(top, z + y/ry);
+          top = Math.max(top, z + y/(ry * headroom));
           bottom = Math.max(bottom, z - y/ry);
           zmin = Math.min(zmin, z);
           zmax = Math.max(zmax, z);

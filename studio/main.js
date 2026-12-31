@@ -1,4 +1,5 @@
 import { library, names, title, families } from './library.js';
+import { loadVisual } from '../src/visuals.js';
 import { Stage } from './stage.js';
 import { defaults } from './player.js';
 import { panel, note } from './controls.js';
@@ -415,7 +416,7 @@ async function select() {
       if (!response.ok) throw new Error('Missing ' + name + '.' + extension + ' (' + response.status + ')');
       return extension === 'json' ? response.json() : response.text();
     };
-    const [settings, xml] = await Promise.all([load('json'), load('xml')]);
+    const [settings, xml, visual] = await Promise.all([load('json'), load('xml'), loadVisual(name)]);
     if (id !== loadId) return;
     t = settings;
     worker = new Worker('./worker.js', { type: 'module' });
@@ -426,6 +427,7 @@ async function select() {
       if (data.scene) {
         pose = data.pose;
         const scene = data.scene;
+        scene.visual = visual;
         $('controls').scrollTop = 0;
         pedals = scene.pedals;
         labels(scene.buttons);

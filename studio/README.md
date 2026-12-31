@@ -59,7 +59,7 @@ root mean square over that window, in decibels relative to digital full scale (d
 
 **Download MuJoCo scene** saves the current instrument's standalone MuJoCo XML file (MJCF). For example, from
 the built site folder run `python -m mujoco.viewer --mjcf studio/trumpet.xml`. The browser supplies
-the player forces, sound and graphs separately. The original Menagerie models move freely. These scenes add support springs.
+the player forces, sound, graphs and [detailed display surfaces](../GUIDE.md#instrument-surfaces) separately. The original Menagerie models move freely. These scenes add support springs.
 
 ## How it works
 
